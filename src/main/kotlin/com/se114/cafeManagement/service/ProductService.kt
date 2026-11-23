@@ -41,7 +41,10 @@ class ProductService(
         productRepository.findAll().map(ProductResponse::from)
 
     @Transactional(readOnly = true)
-    fun getAvailableProducts(): List<ProductResponse> = productRepository.findAllByIsActiveTrueAndIsAvailableTrue().map(ProductResponse::from)
+    fun getAvailableProducts(): List<ProductResponse> =
+        productRepository.findAllByIsActiveTrueAndIsAvailableTrue().map { product ->
+            ProductResponse.from(product, product.variants.filter { it.isActive })
+        }
 
     @Transactional
     fun updateProduct(id: Long, request: UpdateProductRequest): ProductResponse {

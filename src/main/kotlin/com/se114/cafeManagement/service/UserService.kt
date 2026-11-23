@@ -4,6 +4,7 @@ import com.se114.cafeManagement.dto.user.CreateUserRequest
 import com.se114.cafeManagement.dto.user.UserResponse
 import com.se114.cafeManagement.dto.user.LoginRequest
 import com.se114.cafeManagement.entity.User
+import com.se114.cafeManagement.entity.UserRole
 import com.se114.cafeManagement.repository.UserRepository
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.stereotype.Service
@@ -16,6 +17,15 @@ class UserService(
     private val userRepository: UserRepository,
     private val passwordEncoder: BCryptPasswordEncoder
 ) {
+    @Transactional(readOnly = true)
+    fun requireActiveAdmin(id: Long) {
+        val user = userRepository.findById(id).orElseThrow {
+            ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: $id")
+        }
+        if (!user.isActive || user.role != UserRole.ADMIN) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "User is not an active admin")
+        }
+    }
 
     @Transactional
     fun createUser(request: CreateUserRequest): UserResponse {

@@ -13,4 +13,10 @@ class Product(
     @Column(name = "is_active", nullable = false) var isActive: Boolean = true,
     @Column(name = "created_at", nullable = false) var createdAt: LocalDateTime = LocalDateTime.now(),
     @Column(name = "updated_at", nullable = false) var updatedAt: LocalDateTime = LocalDateTime.now(),
-) { @Id @GeneratedValue(strategy = GenerationType.IDENTITY) var id: Long? = null }
+) {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) var id: Long? = null
+
+    @OneToMany(mappedBy = "product")
+    @OrderBy("id ASC")
+    val variants: MutableList<ProductVariant> = mutableListOf()
+}
