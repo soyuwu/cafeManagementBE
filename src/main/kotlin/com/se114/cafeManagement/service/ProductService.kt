@@ -30,7 +30,8 @@ class ProductService(
             description = request.description,
             imageUrl = request.imageUrl,
             isAvailable = request.isAvailable,
-            isActive = request.isActive
+            isActive = request.isActive,
+            sortOrder = request.sortOrder
         )
 
         return ProductResponse.from(productRepository.save(product))
@@ -41,8 +42,8 @@ class ProductService(
         productRepository.findAll().map(ProductResponse::from)
 
     @Transactional(readOnly = true)
-    fun getAvailableProducts(): List<ProductResponse> =
-        productRepository.findAllByIsActiveTrueAndIsAvailableTrue().map { product ->
+    fun getMenuProducts(): List<ProductResponse> =
+        productRepository.findAllByIsActiveTrueOrderBySortOrderAscIdAsc().map { product ->
             ProductResponse.from(product, product.variants.filter { it.isActive })
         }
 
@@ -50,6 +51,7 @@ class ProductService(
     fun updateProduct(id: Long, request: UpdateProductRequest): ProductResponse {
         val product = productRepository.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found: $id") }
         val category = categoryRepository.findById(request.categoryId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found: ${request.categoryId}") }
+        request.sortOrder?.let { product.sortOrder = it }
         product.category = category; product.name = request.name.trim(); product.description = request.description; product.imageUrl = request.imageUrl
         product.isAvailable = request.isAvailable; product.isActive = request.isActive; product.updatedAt = java.time.LocalDateTime.now()
         return ProductResponse.from(product)

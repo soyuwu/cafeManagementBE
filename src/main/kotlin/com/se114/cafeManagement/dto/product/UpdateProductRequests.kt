@@ -10,6 +10,7 @@ data class UpdateProductRequest(
     val description: String? = null,
     val imageUrl: String? = null,
     val isAvailable: Boolean = true,
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val sortOrder: Int? = null
 )
 data class UpdateProductAvailabilityRequest(@field:NotNull val isAvailable: Boolean)

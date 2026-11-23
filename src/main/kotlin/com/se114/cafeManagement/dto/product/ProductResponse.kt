@@ -13,6 +13,7 @@ data class ProductResponse(
     val imageUrl: String?,
     val isAvailable: Boolean,
     val isActive: Boolean,
+    val sortOrder: Int,
     val createdAt: LocalDateTime,
     val updatedAt: LocalDateTime,
     val variants: List<ProductVariantResponse>
@@ -28,6 +29,7 @@ data class ProductResponse(
             imageUrl = product.imageUrl,
             isAvailable = product.isAvailable,
             isActive = product.isActive,
+            sortOrder = product.sortOrder,
             createdAt = product.createdAt,
             updatedAt = product.updatedAt,
             variants = variants.map(ProductVariantResponse::from)

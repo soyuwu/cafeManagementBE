@@ -35,5 +35,5 @@ class CategoryService(
 
     @Transactional(readOnly = true)
     fun getActiveCategories(): List<CategoryResponse> =
-        categoryRepository.findAllByOrderBySortOrderAsc().filter { it.isActive }.map(CategoryResponse::from)
+        categoryRepository.findAllByIsActiveTrueOrderBySortOrderAscIdAsc().map(CategoryResponse::from)
 }

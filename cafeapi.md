@@ -93,6 +93,7 @@ Only active categories are returned.
   "name": "Milk coffee",
   "description": "Vietnamese coffee with condensed milk",
   "imageUrl": "https://example.com/milk-coffee.jpg",
+  "sortOrder": 10,
   "isAvailable": true,
   "isActive": true
 }
@@ -102,19 +103,31 @@ Only active categories are returned.
 
 `GET /api/products`
 
-Each product includes its `variants` and `minPrice`, the lowest price among its active variants. Products with no active variants have `minPrice: null`.
+Each product includes its integer `sortOrder` (defaults to 0 on creation), its `variants` and `minPrice`, the lowest price among its active variants. Products with no active variants have `minPrice: null`.
 
 ### Customer menu products
 
 `GET /api/menu/products`
 
-Only products where both `isActive` and `isAvailable` are true are returned. Their `variants` array contains only active sizes with their prices. Use the selected variant's `id` as `variantId` when placing an order.
+All active products are returned in ascending `sortOrder`, then ascending `id`. Compose should display active products with `isAvailable: false` as sold out and disable ordering them. Their `variants` array contains only active sizes with their prices. Use the selected variant's `id` as `variantId` when placing an order.
+
+### Menu snapshot and availability polling
+
+`GET /api/menu` returns `{"categories": [...], "products": [...]}` from one read-only transaction. Both arrays use the same representations and ordering as their respective menu endpoints.
+
+`GET /api/menu/availability` returns every active product's availability, ordered by product ID. Example response:
+
+```json
+[{"productId": 7, "isAvailable": false}, {"productId": 9, "isAvailable": true}]
+```
+
+Cache the body and its `ETag` separately for each of the four menu URLs. Send that URL's tag in `If-None-Match` on subsequent GETs. On `304 Not Modified` the body is empty; reuse the cached body. On `200 OK` replace the cached body and tag. When polling availability, compare its full set of product IDs with the current snapshot. If the sets differ, revalidate the snapshot using its own tag. Otherwise update the displayed availability flags by ID.
 
 ### Update product
 
 `PUT /api/products/{id}`
 
-Use the same body as product creation.
+Use the same body as product creation. Supply `sortOrder` to change it or omit it to keep the current value.
 
 ### Change availability
 

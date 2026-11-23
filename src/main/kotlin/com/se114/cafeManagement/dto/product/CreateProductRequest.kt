@@ -15,5 +15,6 @@ data class CreateProductRequest(
     val description: String? = null,
     val imageUrl: String? = null,
     val isAvailable: Boolean = true,
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val sortOrder: Int = 0
 )
