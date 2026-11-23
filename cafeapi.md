@@ -109,11 +109,19 @@ Each product includes its integer `sortOrder` (defaults to 0 on creation), its `
 
 `GET /api/menu/products`
 
-All active products are returned in ascending `sortOrder`, then ascending `id`. Compose should display active products with `isAvailable: false` as sold out and disable ordering them. Their `variants` array contains only active sizes with their prices. Use the selected variant's `id` as `variantId` when placing an order.
+Returns all active products, including sold-out items, in ascending `sortOrder`, then ascending `id`. Each product includes its active variants. The same fields are available in the snapshot's `products` array.
+
+| Menu display or action | Fields to use |
+| --- | --- |
+| Show a starting price before size selection | Use `product.minPrice`, the lowest active variant price. |
+| Choose a size | List each `variant.size` with its `variant.price`. Show the selected variant's price after selection. |
+| Add to an order | Send `product.id` as `productId` and the selected `variant.id` as `variantId`. |
+| Product is sold out | When `isAvailable` is false, keep its sizes and prices visible, show “Sold out” and disable ordering. |
+| Product has no active sizes | `variants` is empty and `minPrice` is null. Omit the starting price and disable ordering. |
 
 ### Menu snapshot and availability polling
 
-`GET /api/menu` returns `{"categories": [...], "products": [...]}` from one read-only transaction. Both arrays use the same representations and ordering as their respective menu endpoints.
+When opening the full menu, Compose needs just one request to `GET /api/menu`. It returns `{"categories": [...], "products": [...]}`, including the sizes and prices needed to render each product. The server reads both lists directly through their services in one read-only transaction. Use `GET /api/menu/categories` or `GET /api/menu/products` when a screen needs only that list. Each standalone endpoint returns the same array and ordering as the corresponding snapshot field.
 
 `GET /api/menu/availability` returns every active product's availability, ordered by product ID. Example response:
 
@@ -121,7 +129,11 @@ All active products are returned in ascending `sortOrder`, then ascending `id`. 
 [{"productId": 7, "isAvailable": false}, {"productId": 9, "isAvailable": true}]
 ```
 
-Cache the body and its `ETag` separately for each of the four menu URLs. Send that URL's tag in `If-None-Match` on subsequent GETs. On `304 Not Modified` the body is empty; reuse the cached body. On `200 OK` replace the cached body and tag. When polling availability, compare its full set of product IDs with the current snapshot. If the sets differ, revalidate the snapshot using its own tag. Otherwise update the displayed availability flags by ID.
+For each menu URL used, cache its body and `ETag` together. On a subsequent GET to that URL, send its tag in `If-None-Match`. A `304 Not Modified` has an empty body, so reuse the cached response. On `200 OK`, replace both the body and the tag.
+
+When polling availability, compare the full set of `productId` values with the product IDs in the displayed snapshot. If a product was added or removed, revalidate `GET /api/menu` with the snapshot's ETag. If the sets match, update each displayed product's availability by ID.
+
+A size or price edit alone leaves the availability response and its ETag unchanged. To refresh prices and sizes, for example when reopening the menu, revalidate `GET /api/menu` even if the last availability poll returned `304`.
 
 ### Update product
 
