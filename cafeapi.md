@@ -168,11 +168,17 @@ Use the same body as product creation. Supply `sortOrder` to change it or omit i
 
 `GET /api/tables`
 
+Creating a table returns its initial `AVAILABLE` status. Both list endpoints return an array of the same table objects. For example:
+
+```json
+[{"id": 1, "tableCode": "T01", "name": "Table 1", "status": "AVAILABLE"}]
+```
+
 ### List available tables
 
 `GET /api/tables/available`
 
-Tables have `AVAILABLE` or `OCCUPIED` status. Creating an order attached to a table marks it occupied; serving or cancelling that order makes it available again.
+Only tables with status `AVAILABLE` appear in this list. Creating an order attached to a table changes its status to `OCCUPIED`. Serving or cancelling that order returns the table to `AVAILABLE`.
 
 ## Product variants and payment methods
 

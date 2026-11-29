@@ -1,0 +1,87 @@
+package com.se114.cafeManagement.controller
+
+import com.jayway.jsonpath.JsonPath
+import com.se114.cafeManagement.entity.Category
+import com.se114.cafeManagement.entity.Product
+import com.se114.cafeManagement.entity.ProductVariant
+import com.se114.cafeManagement.entity.User
+import com.se114.cafeManagement.entity.UserRole
+import jakarta.persistence.EntityManager
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.patch
+import org.springframework.test.web.servlet.post
+import org.springframework.transaction.annotation.Transactional
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
+@Transactional
+class TableControllerTests @Autowired constructor(
+    private val mvc: MockMvc,
+    private val entityManager: EntityManager
+) {
+    @ParameterizedTest
+    @ValueSource(strings = ["SERVED", "CANCELLED"])
+    fun tableIsAvailableAgainWhenItsOrderEnds(finalStatus: String) {
+        val category = Category("Coffee")
+        val product = Product(category, "Espresso")
+        val variant = ProductVariant(product, "M", 25000.toBigDecimal())
+        val staff = User("Staff", "0100", "staff@example.com", "unused", UserRole.STAFF)
+        listOf(category, product, variant, staff).forEach(entityManager::persist)
+
+        val table = mvc.post("/api/tables") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"tableCode":"T01","name":"Table 1"}"""
+        }.andExpect {
+            status { isCreated() }
+            jsonPath("$.status") { value("AVAILABLE") }
+        }.andReturn().response
+        val tableId = JsonPath.read<Number>(table.contentAsString, "$.id").toInt()
+        assertTableStatus(tableId, "AVAILABLE")
+
+        val order = mvc.post("/api/staff/orders") {
+            header("X-User-Id", staff.id!!)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"tableId":$tableId,"items":[{"productId":${product.id},"variantId":${variant.id},"quantity":1}]}"""
+        }.andExpect { status { isCreated() } }.andReturn().response
+        val orderId = JsonPath.read<Number>(order.contentAsString, "$.id")
+        assertTableStatus(tableId, "OCCUPIED")
+
+        val transitions = if (finalStatus == "SERVED") listOf("PREPARING", "READY", "SERVED") else listOf("CANCELLED")
+        for (orderStatus in transitions) {
+            mvc.patch("/api/staff/orders/$orderId/status") {
+                header("X-User-Id", staff.id!!)
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"status":"$orderStatus"}"""
+            }.andExpect { status { isOk() } }
+            assertTableStatus(tableId, if (orderStatus == finalStatus) "AVAILABLE" else "OCCUPIED")
+        }
+    }
+
+    private fun assertTableStatus(tableId: Int, expected: String) {
+        entityManager.flush()
+        entityManager.clear()
+        mvc.get("/api/tables").andExpect {
+            status { isOk() }
+            jsonPath("$[0].id") { value(tableId) }
+            jsonPath("$[0].status") { value(expected) }
+        }
+        mvc.get("/api/tables/available").andExpect {
+            status { isOk() }
+            if (expected == "AVAILABLE") {
+                jsonPath("$[0].id") { value(tableId) }
+                jsonPath("$[0].status") { value(expected) }
+            } else {
+                jsonPath("$") { isEmpty() }
+            }
+        }
+    }
+}
