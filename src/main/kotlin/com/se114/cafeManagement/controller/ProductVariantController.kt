@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestAttribute
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
@@ -25,14 +25,14 @@ class ProductVariantController(private val variantService: ProductVariantService
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
-        @RequestHeader("X-User-Id") adminId: Long,
+        @RequestAttribute("actorId") adminId: Long,
         @PathVariable productId: Long,
         @Valid @RequestBody request: SaveProductVariantRequest
     ): ProductVariantResponse = variantService.create(adminId, productId, request)
 
     @PutMapping("/{variantId}")
     fun update(
-        @RequestHeader("X-User-Id") adminId: Long,
+        @RequestAttribute("actorId") adminId: Long,
         @PathVariable productId: Long,
         @PathVariable variantId: Long,
         @Valid @RequestBody request: SaveProductVariantRequest
@@ -41,7 +41,7 @@ class ProductVariantController(private val variantService: ProductVariantService
     @DeleteMapping("/{variantId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deactivate(
-        @RequestHeader("X-User-Id") adminId: Long,
+        @RequestAttribute("actorId") adminId: Long,
         @PathVariable productId: Long,
         @PathVariable variantId: Long
     ) {

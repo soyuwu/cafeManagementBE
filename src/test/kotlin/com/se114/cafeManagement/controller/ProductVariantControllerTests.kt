@@ -1,5 +1,7 @@
 package com.se114.cafeManagement.controller
 
+import com.se114.cafeManagement.authAs
+
 import com.jayway.jsonpath.JsonPath
 import com.se114.cafeManagement.entity.Category
 import com.se114.cafeManagement.entity.Product
@@ -55,7 +57,7 @@ class ProductVariantControllerTests @Autowired constructor(
         val variantId = JsonPath.read<Number>(response.contentAsString, "$.id")
 
         mvc.put("$variantsUrl/$variantId") {
-            header("X-User-Id", admin.id!!)
+            authAs(admin.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = """{"size":"Large","price":40000.25}"""
         }.andExpect { status { isOk() } }
@@ -76,16 +78,16 @@ class ProductVariantControllerTests @Autowired constructor(
         val large = createVariant("L", 40000)
         val small = createVariant("S", 25000)
         mvc.get("/api/menu/products").andExpect { jsonPath("$[0].minPrice") { value(25000) } }
-        mvc.delete("$variantsUrl/$small") { header("X-User-Id", admin.id!!) }.andExpect { status { isNoContent() } }
+        mvc.delete("$variantsUrl/$small") { authAs(admin.id!!) }.andExpect { status { isNoContent() } }
         entityManager.flush()
         entityManager.clear()
 
-        mvc.get(variantsUrl).andExpect {
+        mvc.get(variantsUrl) { authAs(admin.id!!) }.andExpect {
             status { isOk() }
             jsonPath("$.length()") { value(2) }
             jsonPath("$[1].isActive") { value(false) }
         }
-        mvc.get("/api/products").andExpect {
+        mvc.get("/api/products") { authAs(admin.id!!) }.andExpect {
             jsonPath("$[0].variants.length()") { value(2) }
             jsonPath("$[0].minPrice") { value(40000.0) }
         }
@@ -94,7 +96,7 @@ class ProductVariantControllerTests @Autowired constructor(
             jsonPath("$[0].variants[0].id") { value(large) }
             jsonPath("$[0].minPrice") { value(40000.0) }
         }
-        mvc.delete("$variantsUrl/$large") { header("X-User-Id", admin.id!!) }.andExpect { status { isNoContent() } }
+        mvc.delete("$variantsUrl/$large") { authAs(admin.id!!) }.andExpect { status { isNoContent() } }
         mvc.get("/api/menu/products").andExpect {
             jsonPath("$[0].variants") { isEmpty() }
             jsonPath("$[0].minPrice") { value(nullValue()) }
@@ -103,11 +105,11 @@ class ProductVariantControllerTests @Autowired constructor(
 
     @Test
     fun productWithoutVariantsCanStillBeListed() {
-        mvc.get(variantsUrl).andExpect {
+        mvc.get(variantsUrl) { authAs(admin.id!!) }.andExpect {
             status { isOk() }
             jsonPath("$") { isEmpty() }
         }
-        mvc.get("/api/products").andExpect {
+        mvc.get("/api/products") { authAs(admin.id!!) }.andExpect {
             jsonPath("$[0].name") { value("Milk coffee") }
             jsonPath("$[0].variants") { isEmpty() }
         }
@@ -130,7 +132,7 @@ class ProductVariantControllerTests @Autowired constructor(
         val duplicate = """{"size":" m ","price":32000}"""
         postVariant(duplicate).andExpect { status { isConflict() } }
         mvc.put("$variantsUrl/$large") {
-            header("X-User-Id", admin.id!!)
+            authAs(admin.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = duplicate
         }.andExpect { status { isConflict() } }
@@ -145,11 +147,11 @@ class ProductVariantControllerTests @Autowired constructor(
         val body = """{"size":"M","price":20000}"""
         postVariant(body, "/api/products/0/variants").andExpect { status { isNotFound() } }
         mvc.put(otherUrl) {
-            header("X-User-Id", admin.id!!)
+            authAs(admin.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = body
         }.andExpect { status { isNotFound() } }
-        mvc.delete(otherUrl) { header("X-User-Id", admin.id!!) }.andExpect { status { isNotFound() } }
+        mvc.delete(otherUrl) { authAs(admin.id!!) }.andExpect { status { isNotFound() } }
     }
 
     @Test
@@ -160,19 +162,19 @@ class ProductVariantControllerTests @Autowired constructor(
         entityManager.persist(customer)
         postVariant(body, userId = customer.id!!).andExpect { status { isForbidden() } }
         mvc.put("$variantsUrl/$medium") {
-            header("X-User-Id", customer.id!!)
+            authAs(customer.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = body
         }.andExpect { status { isForbidden() } }
         admin.isActive = false
-        mvc.delete("$variantsUrl/$medium") { header("X-User-Id", admin.id!!) }.andExpect { status { isForbidden() } }
+        mvc.delete("$variantsUrl/$medium") { authAs(admin.id!!) }.andExpect { status { isUnauthorized() } }
     }
 
     @Test
     fun orderKeepsItsOriginalPriceWhenVariantChanges() {
         val medium = createVariant("M", 35000)
         val order = mvc.post("/api/staff/orders") {
-            header("X-User-Id", admin.id!!)
+            authAs(admin.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = """{"items":[{"productId":${product.id},"variantId":$medium,"quantity":2}]}"""
         }.andExpect {
@@ -181,14 +183,14 @@ class ProductVariantControllerTests @Autowired constructor(
         }.andReturn().response
         val orderId = JsonPath.read<Number>(order.contentAsString, "$.id")
         mvc.put("$variantsUrl/$medium") {
-            header("X-User-Id", admin.id!!)
+            authAs(admin.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = """{"size":"Large","price":40000}"""
         }.andExpect { status { isOk() } }
-        mvc.delete("$variantsUrl/$medium") { header("X-User-Id", admin.id!!) }.andExpect { status { isNoContent() } }
+        mvc.delete("$variantsUrl/$medium") { authAs(admin.id!!) }.andExpect { status { isNoContent() } }
         entityManager.flush()
         entityManager.clear()
-        mvc.get("/api/staff/orders/$orderId") { header("X-User-Id", admin.id!!) }.andExpect {
+        mvc.get("/api/staff/orders/$orderId") { authAs(admin.id!!) }.andExpect {
             status { isOk() }
             jsonPath("$.items[0].unitPrice") { value(35000.0) }
             jsonPath("$.items[0].variantName") { value("M") }
@@ -197,7 +199,7 @@ class ProductVariantControllerTests @Autowired constructor(
     }
 
     private fun postVariant(body: String, url: String = variantsUrl, userId: Long = admin.id!!) = mvc.post(url) {
-        header("X-User-Id", userId)
+        authAs(userId)
         contentType = MediaType.APPLICATION_JSON
         content = body
     }

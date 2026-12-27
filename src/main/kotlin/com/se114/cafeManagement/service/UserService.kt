@@ -29,14 +29,14 @@ class UserService(
 
     @Transactional
     fun createUser(request: CreateUserRequest): UserResponse {
-        require(userRepository.findByEmail(request.email) == null) {
-            "Email đã được sử dụng"
+        if (userRepository.findByEmail(request.email.trim()) != null || userRepository.existsByPhone(request.phone.trim())) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Email or phone already exists")
         }
 
         val user = User(
             fullName = request.fullName,
-            phone = request.phone,
-            email = request.email,
+            phone = request.phone.trim(),
+            email = request.email.trim(),
             passwordHash = requireNotNull(passwordEncoder.encode(request.password)) {
                 "Khong the ma hoa mat khau"
             },
@@ -45,6 +45,11 @@ class UserService(
 
         return UserResponse.from(userRepository.save(user))
     }
+
+    @Transactional(readOnly = true)
+    fun getUser(id: Long): UserResponse = UserResponse.from(userRepository.findById(id).orElseThrow {
+        ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found")
+    })
 
     @Transactional(readOnly = true)
     fun getAllUsers(): List<UserResponse> {

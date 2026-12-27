@@ -11,13 +11,13 @@ import org.springframework.web.bind.annotation.*
 class OrderController(private val orderService: OrderService) {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    fun create(@RequestHeader("X-User-Id") customerId: Long, @Valid @RequestBody request: CreateCustomerOrderRequest) = orderService.createCustomerOrder(customerId, request)
+    fun create(@RequestAttribute("actorId") customerId: Long, @Valid @RequestBody request: CreateCustomerOrderRequest) = orderService.createCustomerOrder(customerId, request)
     @GetMapping("/my")
-    fun mine(@RequestHeader("X-User-Id") customerId: Long) = orderService.getMyOrders(customerId)
+    fun mine(@RequestAttribute("actorId") customerId: Long) = orderService.getMyOrders(customerId)
     @GetMapping("/{id}")
-    fun get(@RequestHeader("X-User-Id") customerId: Long, @PathVariable id: Long) = orderService.getCustomerOrder(customerId, id)
+    fun get(@RequestAttribute("actorId") customerId: Long, @PathVariable id: Long) = orderService.getCustomerOrder(customerId, id)
     @GetMapping("/{id}/status")
-    fun status(@RequestHeader("X-User-Id") customerId: Long, @PathVariable id: Long) = orderService.getCustomerStatus(customerId, id)
+    fun status(@RequestAttribute("actorId") customerId: Long, @PathVariable id: Long) = orderService.getCustomerStatus(customerId, id)
 }
 
 @RestController
@@ -25,16 +25,16 @@ class OrderController(private val orderService: OrderService) {
 class StaffOrderController(private val orderService: OrderService) {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    fun create(@RequestHeader("X-User-Id") staffId: Long, @Valid @RequestBody request: CreateStaffOrderRequest) = orderService.createStaffOrder(staffId, request)
+    fun create(@RequestAttribute("actorId") staffId: Long, @Valid @RequestBody request: CreateStaffOrderRequest) = orderService.createStaffOrder(staffId, request)
     @GetMapping
-    fun list(@RequestHeader("X-User-Id") staffId: Long) = orderService.getStaffOrders(staffId)
+    fun list(@RequestAttribute("actorId") staffId: Long) = orderService.getStaffOrders(staffId)
     @GetMapping("/{id}")
-    fun get(@RequestHeader("X-User-Id") staffId: Long, @PathVariable id: Long) = orderService.getStaffOrder(staffId, id)
+    fun get(@RequestAttribute("actorId") staffId: Long, @PathVariable id: Long) = orderService.getStaffOrder(staffId, id)
     @PatchMapping("/{id}/status")
-    fun status(@RequestHeader("X-User-Id") staffId: Long, @PathVariable id: Long, @Valid @RequestBody request: UpdateOrderStatusRequest) = orderService.updateStatus(staffId, id, request)
+    fun status(@RequestAttribute("actorId") staffId: Long, @PathVariable id: Long, @Valid @RequestBody request: UpdateOrderStatusRequest) = orderService.updateStatus(staffId, id, request)
     @PostMapping("/{id}/payments")
     @ResponseStatus(HttpStatus.CREATED)
-    fun payment(@RequestHeader("X-User-Id") staffId: Long, @PathVariable id: Long, @Valid @RequestBody request: RecordPaymentRequest) = orderService.recordPayment(staffId, id, request)
+    fun payment(@RequestAttribute("actorId") staffId: Long, @PathVariable id: Long, @Valid @RequestBody request: RecordPaymentRequest) = orderService.recordPayment(staffId, id, request)
     @GetMapping("/{id}/payments")
-    fun payments(@RequestHeader("X-User-Id") staffId: Long, @PathVariable id: Long) = orderService.getPayments(staffId, id)
+    fun payments(@RequestAttribute("actorId") staffId: Long, @PathVariable id: Long) = orderService.getPayments(staffId, id)
 }

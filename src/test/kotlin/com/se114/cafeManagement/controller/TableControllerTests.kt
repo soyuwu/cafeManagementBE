@@ -1,5 +1,7 @@
 package com.se114.cafeManagement.controller
 
+import com.se114.cafeManagement.authAs
+
 import com.jayway.jsonpath.JsonPath
 import com.se114.cafeManagement.entity.Category
 import com.se114.cafeManagement.entity.Product
@@ -34,10 +36,11 @@ class TableControllerTests @Autowired constructor(
         val category = Category("Coffee")
         val product = Product(category, "Espresso")
         val variant = ProductVariant(product, "M", 25000.toBigDecimal())
-        val staff = User("Staff", "0100", "staff@example.com", "unused", UserRole.STAFF)
+        val staff = User("Staff", "0100", "staff@example.com", "unused", UserRole.ADMIN)
         listOf(category, product, variant, staff).forEach(entityManager::persist)
 
         val table = mvc.post("/api/tables") {
+            authAs(staff.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = """{"tableCode":"T01","name":"Table 1"}"""
         }.andExpect {
@@ -45,31 +48,31 @@ class TableControllerTests @Autowired constructor(
             jsonPath("$.status") { value("AVAILABLE") }
         }.andReturn().response
         val tableId = JsonPath.read<Number>(table.contentAsString, "$.id").toInt()
-        assertTableStatus(tableId, "AVAILABLE")
+        assertTableStatus(staff.id!!, tableId, "AVAILABLE")
 
         val order = mvc.post("/api/staff/orders") {
-            header("X-User-Id", staff.id!!)
+            authAs(staff.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = """{"tableId":$tableId,"items":[{"productId":${product.id},"variantId":${variant.id},"quantity":1}]}"""
         }.andExpect { status { isCreated() } }.andReturn().response
         val orderId = JsonPath.read<Number>(order.contentAsString, "$.id")
-        assertTableStatus(tableId, "OCCUPIED")
+        assertTableStatus(staff.id!!, tableId, "OCCUPIED")
 
         val transitions = if (finalStatus == "SERVED") listOf("PREPARING", "READY", "SERVED") else listOf("CANCELLED")
         for (orderStatus in transitions) {
             mvc.patch("/api/staff/orders/$orderId/status") {
-                header("X-User-Id", staff.id!!)
+                authAs(staff.id!!)
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"status":"$orderStatus"}"""
             }.andExpect { status { isOk() } }
-            assertTableStatus(tableId, if (orderStatus == finalStatus) "AVAILABLE" else "OCCUPIED")
+            assertTableStatus(staff.id!!, tableId, if (orderStatus == finalStatus) "AVAILABLE" else "OCCUPIED")
         }
     }
 
-    private fun assertTableStatus(tableId: Int, expected: String) {
+    private fun assertTableStatus(staffId: Long, tableId: Int, expected: String) {
         entityManager.flush()
         entityManager.clear()
-        mvc.get("/api/tables").andExpect {
+        mvc.get("/api/tables") { authAs(staffId) }.andExpect {
             status { isOk() }
             jsonPath("$[0].id") { value(tableId) }
             jsonPath("$[0].status") { value(expected) }

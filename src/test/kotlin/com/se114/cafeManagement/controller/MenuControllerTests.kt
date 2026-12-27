@@ -1,5 +1,7 @@
 package com.se114.cafeManagement.controller
 
+import com.se114.cafeManagement.authAs
+
 import com.jayway.jsonpath.JsonPath
 import com.se114.cafeManagement.entity.Category
 import jakarta.persistence.EntityManager
@@ -27,6 +29,13 @@ class MenuControllerTests @Autowired constructor(
     private val mvc: MockMvc,
     private val entityManager: EntityManager
 ) {
+    private lateinit var admin: com.se114.cafeManagement.entity.User
+    @org.junit.jupiter.api.BeforeEach
+    fun authenticate() {
+        admin = com.se114.cafeManagement.entity.User("Admin", "099", "admin@demo.test", "unused", com.se114.cafeManagement.entity.UserRole.ADMIN)
+        entityManager.persist(admin)
+    }
+
     private fun categoryId(): Long {
         val category = Category("Tea")
         entityManager.persist(category)
@@ -36,6 +45,7 @@ class MenuControllerTests @Autowired constructor(
     private fun createProduct(category: Long, name: String, sortOrder: Int? = null): Int {
         val sort = sortOrder?.let { ""","sortOrder":$it""" }.orEmpty()
         val response = mvc.post("/api/products") {
+            authAs(admin.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = """{"categoryId":$category,"name":"$name"$sort}"""
         }.andExpect {
@@ -53,6 +63,7 @@ class MenuControllerTests @Autowired constructor(
         val third = createProduct(category, "Third")
         for (extra in listOf(""","sortOrder":-1""", "")) {
             mvc.put("/api/products/$second") {
+            authAs(admin.id!!)
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"categoryId":$category,"name":"Second"$extra}"""
             }.andExpect { jsonPath("$.sortOrder") { value(-1) } }
@@ -78,6 +89,7 @@ class MenuControllerTests @Autowired constructor(
             }
 
         mvc.patch("/api/products/$id/availability") {
+            authAs(admin.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = """{"isAvailable":false}"""
         }.andExpect { status { isOk() } }
@@ -92,6 +104,7 @@ class MenuControllerTests @Autowired constructor(
             assertNotNull(response.getHeader("ETag")).also { assertNotEquals(tags[path], it) }
         }
         mvc.put("/api/products/$id") {
+            authAs(admin.id!!)
             contentType = MediaType.APPLICATION_JSON
             content = """{"categoryId":$category,"name":"Oolong","isActive":false}"""
         }.andExpect { status { isOk() } }
