@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.time.LocalDateTime
+import java.util.UUID
 
 @Service
 class OrderService(
@@ -39,7 +40,10 @@ class OrderService(
     }
 
     private fun create(source: OrderSource, customer: User?, creator: User?, table: CafeTable?, items: List<CreateOrderItemRequest>, note: String?): OrderResponse {
-        val order = orderRepository.save(Order(orderCode = "CF${System.currentTimeMillis()}", orderSource = source, customer = customer, createdBy = creator, table = table, note = note?.trim()?.takeIf { it.isNotEmpty() }))
+        // The temporary code remains inside this transaction. The final code uses
+        // the database identity rather than the wall clock.
+        val order = orderRepository.save(Order(orderCode = UUID.randomUUID().toString(), orderSource = source, customer = customer, createdBy = creator, table = table, note = note?.trim()?.takeIf { it.isNotEmpty() }))
+        order.orderCode = "CF-${requireNotNull(order.id).toString().padStart(6, '0')}"
         var subtotal = BigDecimal.ZERO
         val savedItems = items.map { request ->
             val product = productRepository.findById(request.productId).orElseThrow { notFound("Product", request.productId) }
@@ -67,7 +71,13 @@ class OrderService(
     @Transactional(readOnly = true)
     fun getMyOrders(customerId: Long): List<OrderResponse> { actor(customerId, UserRole.CUSTOMER); return orderRepository.findAllByCustomerIdOrderByCreatedAtDesc(customerId).map { response(it, orderItemRepository.findAllByOrderId(it.id!!)) } }
     @Transactional(readOnly = true)
-    fun getStaffOrders(staffId: Long): List<OrderResponse> { staffActor(staffId); return orderRepository.findAllByOrderStatusInOrderByCreatedAtAsc(listOf(OrderStatus.PENDING, OrderStatus.PREPARING, OrderStatus.READY)).map { response(it, orderItemRepository.findAllByOrderId(it.id!!)) } }
+    fun getStaffOrders(staffId: Long): List<OrderResponse> {
+        staffActor(staffId)
+        val preparing = orderRepository.findAllByOrderStatusInOrderByCreatedAtAsc(activeStatuses)
+        val awaitingPayment = orderRepository.findAllByOrderStatusAndPaymentStatusOrderByCreatedAtAsc(OrderStatus.SERVED, OrderPaymentStatus.UNPAID)
+        return (preparing + awaitingPayment).sortedWith(compareBy<Order> { it.createdAt }.thenBy { it.id })
+            .map { response(it, orderItemRepository.findAllByOrderId(it.id!!)) }
+    }
     @Transactional(readOnly = true)
     fun getStatus(id: Long): OrderStatusResponse { val order = findOrder(id); return OrderStatusResponse(order.id, order.orderCode, order.orderStatus, order.paymentStatus, order.servedAt) }
     @Transactional(readOnly = true)
@@ -80,9 +90,12 @@ class OrderService(
         val staff = staffActor(staffId); val order = findOrder(id)
         val target = try { OrderStatus.valueOf(request.status.trim().uppercase()) } catch (_: IllegalArgumentException) { throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown order status") }
         if (!allowed(order.orderStatus, target)) throw ResponseStatusException(HttpStatus.CONFLICT, "Invalid status transition: ${order.orderStatus} to $target")
+        if (target == OrderStatus.CANCELLED && order.paymentStatus != OrderPaymentStatus.UNPAID) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Cannot cancel an order with a recorded payment")
+        }
         val previous = order.orderStatus; order.orderStatus = target; order.updatedAt = LocalDateTime.now()
-        if (target == OrderStatus.SERVED) { order.servedAt = LocalDateTime.now(); order.table?.status = TableStatus.AVAILABLE }
-        if (target == OrderStatus.CANCELLED) order.table?.status = TableStatus.AVAILABLE
+        if (target == OrderStatus.SERVED) order.servedAt = LocalDateTime.now()
+        releaseTableIfClosed(order)
         historyRepository.save(OrderStatusHistory(previous.name, target.name, LocalDateTime.now(), order = order, changedBy = staff))
         return response(order, orderItemRepository.findAllByOrderId(id))
     }
@@ -90,15 +103,30 @@ class OrderService(
     @Transactional
     fun recordPayment(staffId: Long, id: Long, request: RecordPaymentRequest): PaymentResponse {
         val staff = staffActor(staffId); val order = findOrder(id)
+        if (order.orderStatus == OrderStatus.CANCELLED) throw ResponseStatusException(HttpStatus.CONFLICT, "Cannot pay a cancelled order")
         if (order.paymentStatus != OrderPaymentStatus.UNPAID) throw ResponseStatusException(HttpStatus.CONFLICT, "Order is already paid")
         if (request.amount.compareTo(order.totalAmount) != 0) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment amount must equal order total")
         val method = paymentMethodRepository.findByCodeIgnoreCaseAndIsActiveTrue(request.method.trim()).takeIf { it != null }
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown active payment method: ${request.method}")
         val now = LocalDateTime.now(); order.paymentStatus = OrderPaymentStatus.PAID; order.paidAt = now; order.updatedAt = now
+        releaseTableIfClosed(order)
         return PaymentResponse.from(paymentRepository.save(Payment(order, staff, request.amount, PaymentStatus.SUCCESS, now, request.referenceCode?.trim()?.takeIf { it.isNotEmpty() }, method)))
     }
     @Transactional(readOnly = true)
     fun getPayments(staffId: Long, orderId: Long): List<PaymentResponse> { staffActor(staffId); findOrder(orderId); return paymentRepository.findAllByOrderIdOrderByConfirmedAtAsc(orderId).map(PaymentResponse::from) }
+
+    private val activeStatuses = listOf(OrderStatus.PENDING, OrderStatus.PREPARING, OrderStatus.READY)
+
+    private fun releaseTableIfClosed(order: Order) {
+        val table = order.table ?: return
+        val closed = order.orderStatus == OrderStatus.CANCELLED ||
+            (order.orderStatus == OrderStatus.SERVED && order.paymentStatus == OrderPaymentStatus.PAID)
+        if (!closed) return
+        // Old data can contain several outstanding orders for a table.
+        val occupied = orderRepository.existsByTableIdAndOrderStatusIn(table.id!!, activeStatuses) ||
+            orderRepository.existsByTableIdAndOrderStatusAndPaymentStatus(table.id!!, OrderStatus.SERVED, OrderPaymentStatus.UNPAID)
+        table.status = if (occupied) TableStatus.OCCUPIED else TableStatus.AVAILABLE
+    }
 
     private fun allowed(from: OrderStatus, to: OrderStatus) = (from == OrderStatus.PENDING && (to == OrderStatus.PREPARING || to == OrderStatus.CANCELLED)) || (from == OrderStatus.PREPARING && to == OrderStatus.READY) || (from == OrderStatus.READY && to == OrderStatus.SERVED)
     private fun actor(id: Long, role: UserRole) = userRepository.findById(id).orElseThrow { notFound("User", id) }.also { if (!it.isActive || it.role != role) throw ResponseStatusException(HttpStatus.FORBIDDEN, "User is not an active $role") }

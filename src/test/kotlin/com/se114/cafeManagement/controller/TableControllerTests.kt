@@ -8,6 +8,7 @@ import com.se114.cafeManagement.entity.Product
 import com.se114.cafeManagement.entity.ProductVariant
 import com.se114.cafeManagement.entity.User
 import com.se114.cafeManagement.entity.UserRole
+import com.se114.cafeManagement.entity.PaymentMethod
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -37,7 +38,7 @@ class TableControllerTests @Autowired constructor(
         val product = Product(category, "Espresso")
         val variant = ProductVariant(product, "M", 25000.toBigDecimal())
         val staff = User("Staff", "0100", "staff@example.com", "unused", UserRole.ADMIN)
-        listOf(category, product, variant, staff).forEach(entityManager::persist)
+        listOf(category, product, variant, staff, PaymentMethod("CASH", "Cash")).forEach(entityManager::persist)
 
         val table = mvc.post("/api/tables") {
             authAs(staff.id!!)
@@ -65,7 +66,15 @@ class TableControllerTests @Autowired constructor(
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"status":"$orderStatus"}"""
             }.andExpect { status { isOk() } }
-            assertTableStatus(staff.id!!, tableId, if (orderStatus == finalStatus) "AVAILABLE" else "OCCUPIED")
+            assertTableStatus(staff.id!!, tableId, if (orderStatus == "CANCELLED") "AVAILABLE" else "OCCUPIED")
+        }
+        if (finalStatus == "SERVED") {
+            mvc.post("/api/staff/orders/$orderId/payments") {
+                authAs(staff.id!!)
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"method":"CASH","amount":25000}"""
+            }.andExpect { status { isCreated() } }
+            assertTableStatus(staff.id!!, tableId, "AVAILABLE")
         }
     }
 

@@ -5,6 +5,8 @@
 build
 **/build
 .env
+SEED.local.md
+db/seed/
 *.iml
 z
 .env.*
