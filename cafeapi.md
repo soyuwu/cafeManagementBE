@@ -289,6 +289,22 @@ All endpoints in this section require an active `STAFF` or `ADMIN` session.
 
 Returns `PENDING`, `PREPARING`, and `READY` orders plus `SERVED` orders whose payment status is `UNPAID`, oldest first (ID breaks time ties). Paid served orders and cancelled orders are excluded. The staff payment tab filters this list to unpaid, non-cancelled orders.
 
+### Realtime staff order events
+
+Staff clients may open a WebSocket connection to `/ws/staff/orders` using the authenticated `JSESSIONID` cookie. Only active `STAFF` and `ADMIN` sessions may connect. The server broadcasts new orders from both customer checkout and staff counter orders to every connected staff session.
+
+After the order transaction commits, the server sends this JSON text frame:
+
+```json
+{
+  "type": "order.created",
+  "orderId": 123,
+  "occurredAt": "2026-12-29T15:00:00Z"
+}
+```
+
+This is a notification only; clients should reload `GET /api/staff/orders` after connecting, receiving the event, and reconnecting. There is one shared staff stream; no branch identifier is required.
+
 ### View any order detail
 
 `GET /api/staff/orders/{id}`

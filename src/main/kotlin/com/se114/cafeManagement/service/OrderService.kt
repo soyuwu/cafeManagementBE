@@ -3,6 +3,7 @@ package com.se114.cafeManagement.service
 import com.se114.cafeManagement.dto.order.*
 import com.se114.cafeManagement.entity.*
 import com.se114.cafeManagement.repository.*
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -21,7 +22,8 @@ class OrderService(
     private val userRepository: UserRepository,
     private val historyRepository: OrderStatusHistoryRepository,
     private val paymentRepository: PaymentRepository,
-    private val paymentMethodRepository: PaymentMethodRepository
+    private val paymentMethodRepository: PaymentMethodRepository,
+    private val eventPublisher: ApplicationEventPublisher
 ) {
     @Transactional
     fun createCustomerOrder(customerId: Long, request: CreateCustomerOrderRequest): OrderResponse {
@@ -58,7 +60,9 @@ class OrderService(
         order.totalAmount = subtotal
         if (table != null) table.status = TableStatus.OCCUPIED
         historyRepository.save(OrderStatusHistory(null, OrderStatus.PENDING.name, Instant.now(), order = order, changedBy = creator ?: customer))
-        return response(order, savedItems)
+        val result = response(order, savedItems)
+        eventPublisher.publishEvent(OrderCreatedEvent(requireNotNull(order.id)))
+        return result
     }
 
     @Transactional(readOnly = true)
