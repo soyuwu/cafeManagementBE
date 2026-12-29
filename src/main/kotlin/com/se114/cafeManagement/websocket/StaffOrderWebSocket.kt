@@ -26,18 +26,24 @@ import java.util.concurrent.ConcurrentHashMap
 
 @Configuration
 @EnableWebSocket
-class StaffOrderWebSocketConfig(
-    private val handler: StaffOrderEventsHandler,
-    private val handshakeInterceptor: StaffOrderHandshakeInterceptor
+class CafeWebSocketConfig(
+    private val staffOrderEventsHandler: StaffOrderEventsHandler,
+    private val staffOrderHandshakeInterceptor: StaffOrderHandshakeInterceptor,
+    private val adminEventsHandler: AdminEventsHandler,
+    private val adminEventsHandshakeInterceptor: AdminEventsHandshakeInterceptor
 ) : WebSocketConfigurer {
     override fun registerWebSocketHandlers(registry: WebSocketHandlerRegistry) {
-        registry.addHandler(handler, "/ws/staff/orders")
-            .addInterceptors(handshakeInterceptor)
+        registry.addHandler(staffOrderEventsHandler, "/ws/staff/orders")
+            .addInterceptors(staffOrderHandshakeInterceptor)
+        registry.addHandler(adminEventsHandler, "/ws/admin/events")
+            .addInterceptors(adminEventsHandshakeInterceptor)
     }
 }
 
-@Component
-class StaffOrderHandshakeInterceptor(private val users: UserRepository) : HandshakeInterceptor {
+open class RoleHandshakeInterceptor(
+    private val users: UserRepository,
+    private val acceptedRoles: Set<UserRole>
+) : HandshakeInterceptor {
     override fun beforeHandshake(
         request: ServerHttpRequest,
         response: ServerHttpResponse,
@@ -58,7 +64,8 @@ class StaffOrderHandshakeInterceptor(private val users: UserRepository) : Handsh
             response.setStatusCode(HttpStatus.UNAUTHORIZED)
             return false
         }
-        if (user.role != UserRole.STAFF && user.role != UserRole.ADMIN) {
+
+        if (user.role !in acceptedRoles) {
             response.setStatusCode(HttpStatus.FORBIDDEN)
             return false
         }
@@ -74,7 +81,32 @@ class StaffOrderHandshakeInterceptor(private val users: UserRepository) : Handsh
 }
 
 @Component
-class StaffOrderEventsHandler : TextWebSocketHandler() {
+class StaffOrderHandshakeInterceptor(users: UserRepository) :
+    RoleHandshakeInterceptor(users, setOf(UserRole.STAFF, UserRole.ADMIN))
+
+@Component
+class AdminEventsHandshakeInterceptor(users: UserRepository) :
+    RoleHandshakeInterceptor(users, setOf(UserRole.ADMIN))
+
+@Component
+class StaffOrderEventsHandler : BroadcastTextWebSocketHandler() {
+    fun broadcastOrderCreated(orderId: Long) {
+        broadcast(
+            TextMessage("""{"type":"order.created","orderId":$orderId,"occurredAt":"${Instant.now()}"}""")
+        )
+    }
+}
+
+@Component
+class AdminEventsHandler : BroadcastTextWebSocketHandler() {
+    fun broadcastDataChanged(resource: String) {
+        broadcast(
+            TextMessage("""{"type":"admin.data.changed","resource":"$resource","occurredAt":"${Instant.now()}"}""")
+        )
+    }
+}
+
+abstract class BroadcastTextWebSocketHandler : TextWebSocketHandler() {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val sessions = ConcurrentHashMap.newKeySet<ConcurrentWebSocketSessionDecorator>()
 
@@ -92,10 +124,7 @@ class StaffOrderEventsHandler : TextWebSocketHandler() {
         if (session.isOpen) session.close(CloseStatus.SERVER_ERROR)
     }
 
-    fun broadcastOrderCreated(orderId: Long) {
-        val message = TextMessage(
-            """{"type":"order.created","orderId":$orderId,"occurredAt":"${Instant.now()}"}"""
-        )
+    protected fun broadcast(message: TextMessage) {
         sessions.toList().forEach { session ->
             if (!session.isOpen) {
                 sessions.remove(session)

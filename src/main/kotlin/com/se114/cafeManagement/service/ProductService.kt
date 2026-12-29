@@ -16,7 +16,8 @@ import java.time.Instant
 @Service
 class ProductService(
     private val productRepository: ProductRepository,
-    private val categoryRepository: CategoryRepository
+    private val categoryRepository: CategoryRepository,
+    private val adminRealtimeEvents: AdminRealtimeEventPublisher
 ) {
     @Transactional
     fun createProduct(request: CreateProductRequest): ProductResponse {
@@ -35,7 +36,9 @@ class ProductService(
             sortOrder = request.sortOrder
         )
 
-        return ProductResponse.from(productRepository.save(product))
+        val response = ProductResponse.from(productRepository.save(product))
+        adminRealtimeEvents.catalogChanged()
+        return response
     }
 
     @Transactional(readOnly = true)
@@ -55,6 +58,7 @@ class ProductService(
         request.sortOrder?.let { product.sortOrder = it }
         product.category = category; product.name = request.name.trim(); product.description = request.description; product.imageUrl = request.imageUrl
         product.isAvailable = request.isAvailable; product.isActive = request.isActive; product.updatedAt = Instant.now()
+        adminRealtimeEvents.catalogChanged()
         return ProductResponse.from(product)
     }
 
@@ -62,6 +66,7 @@ class ProductService(
     fun updateAvailability(id: Long, request: UpdateProductAvailabilityRequest): ProductResponse {
         val product = productRepository.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found: $id") }
         product.isAvailable = request.isAvailable; product.updatedAt = Instant.now()
+        adminRealtimeEvents.catalogChanged()
         return ProductResponse.from(product)
     }
 }

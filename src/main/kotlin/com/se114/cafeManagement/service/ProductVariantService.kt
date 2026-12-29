@@ -15,7 +15,8 @@ import org.springframework.web.server.ResponseStatusException
 class ProductVariantService(
     private val productRepository: ProductRepository,
     private val variantRepository: ProductVariantRepository,
-    private val userService: UserService
+    private val userService: UserService,
+    private val adminRealtimeEvents: AdminRealtimeEventPublisher
 ) {
     @Transactional(readOnly = true)
     fun list(productId: Long): List<ProductVariantResponse> {
@@ -31,6 +32,7 @@ class ProductVariantService(
         checkSizeAvailable(product, size)
         val variant = variantRepository.save(ProductVariant(product, size, request.price, request.isActive))
         product.variants.add(variant)
+        adminRealtimeEvents.catalogChanged()
         return ProductVariantResponse.from(variant)
     }
 
@@ -46,6 +48,7 @@ class ProductVariantService(
         variant.size = size
         variant.price = request.price
         variant.isActive = request.isActive
+        adminRealtimeEvents.catalogChanged()
         return ProductVariantResponse.from(variant)
     }
 
@@ -53,6 +56,7 @@ class ProductVariantService(
     fun deactivate(adminId: Long, productId: Long, variantId: Long) {
         userService.requireActiveAdmin(adminId)
         findVariant(productForUpdate(productId), variantId).isActive = false
+        adminRealtimeEvents.catalogChanged()
     }
 
     private fun productForUpdate(id: Long) =

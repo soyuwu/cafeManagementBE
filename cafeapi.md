@@ -350,6 +350,20 @@ The amount must exactly equal `totalAmount`; the order must still be `UNPAID`; a
 
 All report endpoints require an active `ADMIN` session. Optional date filters use ISO format (`YYYY-MM-DD`) and are inclusive.
 
+### Realtime admin data events
+
+Admins may connect to `/ws/admin/events` with the authenticated `JSESSIONID` cookie. Only active `ADMIN` sessions are accepted. After a relevant transaction commits, the server broadcasts one of these JSON text frames to connected admins:
+
+```json
+{
+  "type": "admin.data.changed",
+  "resource": "catalog",
+  "occurredAt": "2026-12-29T15:00:00Z"
+}
+```
+
+`resource` is `catalog` for category, product, availability or variant changes; `staff` when a staff account is created; and `reports` when an order payment is recorded. Events are invalidation notices, not data snapshots. Admin clients should reload the matching REST data after connecting, receiving a matching event, and reconnecting.
+
 ### Revenue
 
 `GET /api/admin/reports/revenue?from=2026-01-01&to=2026-01-31`

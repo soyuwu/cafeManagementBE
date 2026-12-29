@@ -11,7 +11,8 @@ import org.springframework.web.server.ResponseStatusException
 
 @Service
 class CategoryService(
-    private val categoryRepository: CategoryRepository
+    private val categoryRepository: CategoryRepository,
+    private val adminRealtimeEvents: AdminRealtimeEventPublisher
 ) {
     @Transactional
     fun createCategory(request: CreateCategoryRequest): CategoryResponse {
@@ -26,7 +27,9 @@ class CategoryService(
             isActive = request.isActive
         )
 
-        return CategoryResponse.from(categoryRepository.save(category))
+        val response = CategoryResponse.from(categoryRepository.save(category))
+        adminRealtimeEvents.catalogChanged()
+        return response
     }
 
     @Transactional(readOnly = true)

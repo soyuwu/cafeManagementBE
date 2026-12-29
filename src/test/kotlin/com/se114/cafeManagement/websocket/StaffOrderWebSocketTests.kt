@@ -69,6 +69,40 @@ class StaffOrderWebSocketTests {
     }
 
     @Test
+    fun adminEventSocketRejectsStaffSessions() {
+        val users = Mockito.mock(UserRepository::class.java)
+        Mockito.`when`(users.findById(USER_ID)).thenReturn(Optional.of(user(UserRole.STAFF)))
+        val response = MockHttpServletResponse()
+
+        val accepted = AdminEventsHandshakeInterceptor(users).beforeHandshake(
+            request(authenticated = true),
+            ServletServerHttpResponse(response),
+            TextWebSocketHandler(),
+            mutableMapOf()
+        )
+
+        assertFalse(accepted)
+        assertEquals(HttpStatus.FORBIDDEN.value(), response.status)
+    }
+
+    @Test
+    fun adminEventSocketAcceptsAdminSessions() {
+        val users = Mockito.mock(UserRepository::class.java)
+        Mockito.`when`(users.findById(USER_ID)).thenReturn(Optional.of(user(UserRole.ADMIN)))
+        val response = MockHttpServletResponse()
+
+        val accepted = AdminEventsHandshakeInterceptor(users).beforeHandshake(
+            request(authenticated = true),
+            ServletServerHttpResponse(response),
+            TextWebSocketHandler(),
+            mutableMapOf()
+        )
+
+        assertTrue(accepted)
+        assertEquals(HttpStatus.OK.value(), response.status)
+    }
+
+    @Test
     fun invalidatesInactiveSessions() {
         val users = Mockito.mock(UserRepository::class.java)
         Mockito.`when`(users.findById(USER_ID)).thenReturn(Optional.of(user(UserRole.STAFF, active = false)))

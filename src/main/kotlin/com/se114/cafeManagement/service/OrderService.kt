@@ -23,7 +23,8 @@ class OrderService(
     private val historyRepository: OrderStatusHistoryRepository,
     private val paymentRepository: PaymentRepository,
     private val paymentMethodRepository: PaymentMethodRepository,
-    private val eventPublisher: ApplicationEventPublisher
+    private val eventPublisher: ApplicationEventPublisher,
+    private val adminRealtimeEvents: AdminRealtimeEventPublisher
 ) {
     @Transactional
     fun createCustomerOrder(customerId: Long, request: CreateCustomerOrderRequest): OrderResponse {
@@ -114,7 +115,9 @@ class OrderService(
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown active payment method: ${request.method}")
         val now = Instant.now(); order.paymentStatus = OrderPaymentStatus.PAID; order.paidAt = now; order.updatedAt = now
         releaseTableIfClosed(order)
-        return PaymentResponse.from(paymentRepository.save(Payment(order, staff, request.amount, PaymentStatus.SUCCESS, now, request.referenceCode?.trim()?.takeIf { it.isNotEmpty() }, method)))
+        val response = PaymentResponse.from(paymentRepository.save(Payment(order, staff, request.amount, PaymentStatus.SUCCESS, now, request.referenceCode?.trim()?.takeIf { it.isNotEmpty() }, method)))
+        adminRealtimeEvents.reportsChanged()
+        return response
     }
     @Transactional(readOnly = true)
     fun getPayments(staffId: Long, orderId: Long): List<PaymentResponse> { staffActor(staffId); findOrder(orderId); return paymentRepository.findAllByOrderIdOrderByConfirmedAtAsc(orderId).map(PaymentResponse::from) }

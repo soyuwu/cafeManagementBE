@@ -15,7 +15,8 @@ import org.springframework.web.server.ResponseStatusException
 @Service
 class UserService(
     private val userRepository: UserRepository,
-    private val passwordEncoder: BCryptPasswordEncoder
+    private val passwordEncoder: BCryptPasswordEncoder,
+    private val adminRealtimeEvents: AdminRealtimeEventPublisher
 ) {
     @Transactional(readOnly = true)
     fun requireActiveAdmin(id: Long) {
@@ -43,7 +44,9 @@ class UserService(
             role = request.role
         )
 
-        return UserResponse.from(userRepository.save(user))
+        val response = UserResponse.from(userRepository.save(user))
+        if (user.role == UserRole.STAFF) adminRealtimeEvents.staffChanged()
+        return response
     }
 
     @Transactional(readOnly = true)
