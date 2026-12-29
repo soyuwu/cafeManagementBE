@@ -2,7 +2,7 @@ package com.se114.cafeManagement.entity
 
 import jakarta.persistence.*
 import org.hibernate.annotations.ColumnDefault
-import java.time.LocalDateTime
+import java.time.Instant
 
 @Entity @Table(name = "products")
 class Product(
@@ -14,8 +14,8 @@ class Product(
     @Column(name = "is_active", nullable = false) var isActive: Boolean = true,
     @ColumnDefault("0")
     @Column(name = "sort_order", nullable = false) var sortOrder: Int = 0,
-    @Column(name = "created_at", nullable = false) var createdAt: LocalDateTime = LocalDateTime.now(),
-    @Column(name = "updated_at", nullable = false) var updatedAt: LocalDateTime = LocalDateTime.now(),
+    @Column(name = "created_at", nullable = false) var createdAt: Instant = Instant.now(),
+    @Column(name = "updated_at", nullable = false) var updatedAt: Instant = Instant.now(),
 ) {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) var id: Long? = null
 

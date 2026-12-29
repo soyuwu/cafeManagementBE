@@ -2,7 +2,7 @@ package com.se114.cafeManagement.entity
 
 import jakarta.persistence.*
 import java.math.BigDecimal
-import java.time.LocalDateTime
+import java.time.Instant
 
 enum class OrderSource { STAFF, CUSTOMER_APP }
 enum class OrderStatus { PENDING, PREPARING, READY, SERVED, CANCELLED }
@@ -20,9 +20,9 @@ class Order(
     @Column(name = "discount_amount", nullable = false, precision = 19, scale = 2) var discountAmount: BigDecimal = BigDecimal.ZERO,
     @Column(name = "total_amount", nullable = false, precision = 19, scale = 2) var totalAmount: BigDecimal = BigDecimal.ZERO,
     @Column(columnDefinition = "text") var note: String? = null,
-    @Column(name = "created_at", nullable = false) var createdAt: LocalDateTime = LocalDateTime.now(),
-    @Column(name = "updated_at", nullable = false) var updatedAt: LocalDateTime = LocalDateTime.now(),
-    @Column(name = "paid_at") var paidAt: LocalDateTime? = null,
-    @Column(name = "served_at") var servedAt: LocalDateTime? = null,
+    @Column(name = "created_at", nullable = false) var createdAt: Instant = Instant.now(),
+    @Column(name = "updated_at", nullable = false) var updatedAt: Instant = Instant.now(),
+    @Column(name = "paid_at") var paidAt: Instant? = null,
+    @Column(name = "served_at") var servedAt: Instant? = null,
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "table_id") var table: CafeTable? = null,
 ) { @Id @GeneratedValue(strategy = GenerationType.IDENTITY) var id: Long? = null }

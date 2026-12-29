@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
-import java.time.LocalDateTime
+import java.time.Instant
 import java.util.UUID
 
 @Service
@@ -57,7 +57,7 @@ class OrderService(
         order.subtotal = subtotal
         order.totalAmount = subtotal
         if (table != null) table.status = TableStatus.OCCUPIED
-        historyRepository.save(OrderStatusHistory(null, OrderStatus.PENDING.name, LocalDateTime.now(), order = order, changedBy = creator ?: customer))
+        historyRepository.save(OrderStatusHistory(null, OrderStatus.PENDING.name, Instant.now(), order = order, changedBy = creator ?: customer))
         return response(order, savedItems)
     }
 
@@ -93,10 +93,10 @@ class OrderService(
         if (target == OrderStatus.CANCELLED && order.paymentStatus != OrderPaymentStatus.UNPAID) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Cannot cancel an order with a recorded payment")
         }
-        val previous = order.orderStatus; order.orderStatus = target; order.updatedAt = LocalDateTime.now()
-        if (target == OrderStatus.SERVED) order.servedAt = LocalDateTime.now()
+        val previous = order.orderStatus; order.orderStatus = target; order.updatedAt = Instant.now()
+        if (target == OrderStatus.SERVED) order.servedAt = Instant.now()
         releaseTableIfClosed(order)
-        historyRepository.save(OrderStatusHistory(previous.name, target.name, LocalDateTime.now(), order = order, changedBy = staff))
+        historyRepository.save(OrderStatusHistory(previous.name, target.name, Instant.now(), order = order, changedBy = staff))
         return response(order, orderItemRepository.findAllByOrderId(id))
     }
 
@@ -108,7 +108,7 @@ class OrderService(
         if (request.amount.compareTo(order.totalAmount) != 0) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment amount must equal order total")
         val method = paymentMethodRepository.findByCodeIgnoreCaseAndIsActiveTrue(request.method.trim()).takeIf { it != null }
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown active payment method: ${request.method}")
-        val now = LocalDateTime.now(); order.paymentStatus = OrderPaymentStatus.PAID; order.paidAt = now; order.updatedAt = now
+        val now = Instant.now(); order.paymentStatus = OrderPaymentStatus.PAID; order.paidAt = now; order.updatedAt = now
         releaseTableIfClosed(order)
         return PaymentResponse.from(paymentRepository.save(Payment(order, staff, request.amount, PaymentStatus.SUCCESS, now, request.referenceCode?.trim()?.takeIf { it.isNotEmpty() }, method)))
     }

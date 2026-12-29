@@ -2,7 +2,7 @@ package com.se114.cafeManagement.dto.user
 
 import com.se114.cafeManagement.entity.User
 import com.se114.cafeManagement.entity.UserRole
-import java.time.LocalDateTime
+import java.time.Instant
 
 data class UserResponse(
     val id: Long?,
@@ -11,8 +11,8 @@ data class UserResponse(
     val email: String,
     val role: UserRole,
     val isActive: Boolean,
-    val createdAt: LocalDateTime,
-    val updatedAt: LocalDateTime
+    val createdAt: Instant,
+    val updatedAt: Instant
 ) {
     companion object {
         fun from(user: User) = UserResponse(

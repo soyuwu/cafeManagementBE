@@ -13,6 +13,7 @@ RUN ./gradlew bootJar --no-daemon
 FROM eclipse-temurin:21-jre
 
 WORKDIR /app
+ENV TZ=UTC
 
 COPY --from=build /app/build/libs/*.jar app.jar
 

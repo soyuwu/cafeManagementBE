@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import java.time.Instant
 
 @Service
 class ProductService(
@@ -53,14 +54,14 @@ class ProductService(
         val category = categoryRepository.findById(request.categoryId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found: ${request.categoryId}") }
         request.sortOrder?.let { product.sortOrder = it }
         product.category = category; product.name = request.name.trim(); product.description = request.description; product.imageUrl = request.imageUrl
-        product.isAvailable = request.isAvailable; product.isActive = request.isActive; product.updatedAt = java.time.LocalDateTime.now()
+        product.isAvailable = request.isAvailable; product.isActive = request.isActive; product.updatedAt = Instant.now()
         return ProductResponse.from(product)
     }
 
     @Transactional
     fun updateAvailability(id: Long, request: UpdateProductAvailabilityRequest): ProductResponse {
         val product = productRepository.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found: $id") }
-        product.isAvailable = request.isAvailable; product.updatedAt = java.time.LocalDateTime.now()
+        product.isAvailable = request.isAvailable; product.updatedAt = Instant.now()
         return ProductResponse.from(product)
     }
 }

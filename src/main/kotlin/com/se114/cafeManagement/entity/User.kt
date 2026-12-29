@@ -1,7 +1,7 @@
 package com.se114.cafeManagement.entity
 
 import jakarta.persistence.*
-import java.time.LocalDateTime
+import java.time.Instant
 
 enum class UserRole{
     CUSTOMER, ADMIN, STAFF
@@ -30,10 +30,10 @@ class User(
     var isActive: Boolean = true,
 
     @Column(name = "created_at", nullable = false)
-    var createdAt: LocalDateTime = LocalDateTime.now(),
+    var createdAt: Instant = Instant.now(),
 
     @Column(name = "updated_at", nullable = false)
-    var updatedAt: LocalDateTime = LocalDateTime.now()
+    var updatedAt: Instant = Instant.now()
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

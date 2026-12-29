@@ -1,14 +1,14 @@
 package com.se114.cafeManagement.dto.category
 
 import com.se114.cafeManagement.entity.Category
-import java.time.LocalDateTime
+import java.time.Instant
 
 data class CategoryResponse(
     val id: Long?,
     val name: String,
     val sortOrder: Int,
     val isActive: Boolean,
-    val createdAt: LocalDateTime
+    val createdAt: Instant
 ) {
     companion object {
         fun from(category: Category) = CategoryResponse(

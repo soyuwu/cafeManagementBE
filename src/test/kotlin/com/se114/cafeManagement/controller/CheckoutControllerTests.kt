@@ -45,6 +45,7 @@ class CheckoutControllerTests @Autowired constructor(private val mvc: MockMvc, p
         }.andExpect { status { isCreated() } }.andReturn().response
         val id = JsonPath.read<Number>(response.contentAsString, "$.id").toLong()
         assertEquals("CF-${id.toString().padStart(6, '0')}", JsonPath.read<String>(response.contentAsString, "$.orderCode"))
+        assertTrue(JsonPath.read<String>(response.contentAsString, "$.createdAt").endsWith("Z"))
         return id
     }
 
