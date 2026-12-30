@@ -17,6 +17,10 @@ Set these environment variables on the Render web service:
 | `SPRING_DATASOURCE_PASSWORD` | Render PostgreSQL password |
 | `SESSION_COOKIE_SECURE` | `true` |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | `framework` |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
+| `CLOUDINARY_FOLDER` | Optional folder, default `cafe-management/products` |
 
 Do not set `PORT` manually; Render supplies it. Do not use Render's raw `postgres://` connection string as the JDBC URL.
 
